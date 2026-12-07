@@ -1,0 +1,45 @@
+# ==============================================================================
+# STORRA E-COMMERCE - CADDY AUTO-SSL REVERSE PROXY
+# Automatically provisions & renews Let's Encrypt / ZeroSSL HTTPS certificates
+# ==============================================================================
+
+{
+    # Global options
+    email {$LETSENCRYPT_EMAIL:admin@example.com}
+    admin off
+}
+
+# Domain configured via .env (e.g., freshmart.in or DOMAIN_NAME=localhost)
+{$DOMAIN_NAME:localhost} {
+    # Automatic Compression (Zstandard + Gzip)
+    encode zstd gzip
+
+    # Modern Security Headers
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "SAMEORIGIN"
+        X-XSS-Protection "1; mode=block"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        -Server
+    }
+
+    # Serve uploaded media directly from volume
+    handle_path /uploads/* {
+        root * /app/uploads
+        file_server
+    }
+
+    # Reverse proxy all API endpoints, Socket.IO, and Dynamic React HTML to Node.js container
+    handle {
+        reverse_proxy api:5000 {
+            header_up Host {host}
+            header_up X-Real-IP {remote_host}
+            header_up X-Forwarded-For {remote_host}
+            header_up X-Forwarded-Proto {scheme}
+
+            # Socket.IO & Streaming support
+            flush_interval -1
+        }
+    }
+}

@@ -1,0 +1,23 @@
+[
+  {
+    "slug": "freshmart",
+    "name": "FreshMart Organics",
+    "domain": "https://freshmart.example.com",
+    "hosting": "vps-docker",
+    "sshHost": "root@203.0.113.10",
+    "sshPort": 22,
+    "remoteDir": "/opt/storra/freshmart",
+    "envFile": ".env.freshmart",
+    "rollbackTag": "previous"
+  },
+  {
+    "slug": "steelcraft",
+    "name": "SteelCraft Wholesale",
+    "domain": "https://steelcraft.example.com",
+    "hosting": "cpanel-ssh",
+    "sshHost": "steeluser@server.sharedhost.com",
+    "sshPort": 22,
+    "remoteDir": "/home/steeluser/public_html",
+    "envFile": ".env.steelcraft"
+  }
+]

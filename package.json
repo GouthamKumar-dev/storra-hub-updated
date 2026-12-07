@@ -1,0 +1,19 @@
+{
+  "name": "storra-monorepo",
+  "private": true,
+  "scripts": {
+    "build": "npm --prefix frontend run build && node -e \"const fs=require('fs');fs.rmSync('backend/client',{recursive:true,force:true});fs.cpSync('frontend/dist','backend/client',{recursive:true});\" && backend\\node_modules\\.bin\\tsc.cmd -p backend\\tsconfig.json",
+    "make:extension": "node backend/scripts/makeExtension.js",
+    "store:provision": "node backend/scripts/provisionStore.js",
+    "store:backup": "node backend/scripts/backupStore.js",
+    "stores:backup:all": "node backend/scripts/backupAllStores.js",
+    "stores:health": "node backend/scripts/checkStoresHealth.js",
+    "stores:upgrade": "node backend/scripts/fleetUpgrade.js",
+    "store:restore": "node backend/scripts/restoreStore.js",
+    "package:cpanel": "node backend/scripts/packageCpanel.js",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down",
+    "docker:logs": "docker compose logs -f",
+    "docker:build": "docker compose build"
+  }
+}

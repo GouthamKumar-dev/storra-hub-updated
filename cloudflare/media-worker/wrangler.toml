@@ -1,0 +1,7 @@
+﻿name = "storra-media"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+
+[[r2_buckets]]
+binding = "MEDIA_BUCKET"
+bucket_name = "REPLACE_WITH_PRIVATE_BUCKET_NAME"

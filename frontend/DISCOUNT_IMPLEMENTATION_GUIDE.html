@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Implementation Guide: Product Discount Pricing</title>
+  <style>
+    :root {
+      --primary: #4f46e5;
+      --primary-light: #eef2ff;
+      --success: #059669;
+      --success-light: #ecfdf5;
+      --danger: #dc2626;
+      --text: #1e293b;
+      --text-muted: #64748b;
+      --bg: #f8fafc;
+      --card-bg: #ffffff;
+      --border: #e2e8f0;
+      --code-bg: #0f172a;
+      --code-text: #f1f5f9;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.6;
+      color: var(--text);
+      background: var(--bg);
+      padding: 2rem 1rem;
+    }
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      background: var(--card-bg);
+      padding: 3rem;
+      border-radius: 1rem;
+      box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+      border: 1px solid var(--border);
+    }
+    h1 {
+      font-size: 2.25rem;
+      color: #0f172a;
+      margin-bottom: 0.75rem;
+      line-height: 1.2;
+    }
+    .subtitle {
+      font-size: 1.1rem;
+      color: var(--text-muted);
+      margin-bottom: 2rem;
+      padding-bottom: 1.5rem;
+      border-bottom: 2px solid var(--border);
+    }
+    h2 {
+      font-size: 1.5rem;
+      color: #1e1b4b;
+      margin-top: 2.5rem;
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    h3 {
+      font-size: 1.2rem;
+      color: #312e81;
+      margin-top: 1.5rem;
+      margin-bottom: 0.75rem;
+    }
+    h4 {
+      font-size: 1rem;
+      color: #4338ca;
+      margin-top: 1.25rem;
+      margin-bottom: 0.5rem;
+    }
+    p, ul, ol {
+      margin-bottom: 1rem;
+    }
+    ul, ol {
+      padding-left: 1.5rem;
+    }
+    li { margin-bottom: 0.4rem; }
+    .badge {
+      display: inline-block;
+      padding: 0.2rem 0.6rem;
+      border-radius: 9999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .badge-primary { background: var(--primary-light); color: var(--primary); }
+    .badge-success { background: var(--success-light); color: var(--success); }
+    .card {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 0.75rem;
+      padding: 1.25rem;
+      margin: 1.25rem 0;
+    }
+    .callout {
+      border-left: 4px solid var(--primary);
+      background: var(--primary-light);
+      padding: 1rem 1.25rem;
+      border-radius: 0 0.5rem 0.5rem 0;
+      margin: 1.5rem 0;
+      color: #312e81;
+    }
+    .callout strong { color: #1e1b4b; }
+    pre {
+      background: var(--code-bg);
+      color: var(--code-text);
+      padding: 1.25rem;
+      border-radius: 0.75rem;
+      overflow-x: auto;
+      font-size: 0.875rem;
+      line-height: 1.5;
+      margin: 1rem 0 1.5rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-size: 0.875em;
+      background: #f1f5f9;
+      color: #0f172a;
+      padding: 0.2rem 0.4rem;
+      border-radius: 0.25rem;
+    }
+    pre code {
+      background: transparent;
+      color: inherit;
+      padding: 0;
+    }
+    .added { color: #34d399; font-weight: 600; }
+    .removed { color: #f87171; text-decoration: line-through; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1.5rem 0;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 0.75rem 1rem;
+      text-align: left;
+    }
+    th {
+      background: #f1f5f9;
+      color: #334155;
+      font-weight: 600;
+    }
+    .checklist {
+      list-style: none;
+      padding-left: 0;
+    }
+    .checklist li {
+      position: relative;
+      padding-left: 1.75rem;
+      margin-bottom: 0.6rem;
+    }
+    .checklist li::before {
+      content: "✔";
+      position: absolute;
+      left: 0;
+      color: var(--success);
+      font-weight: bold;
+    }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .container { box-shadow: none; border: none; padding: 0; }
+      pre { white-space: pre-wrap; word-wrap: break-word; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Implementation Guide: Product Discount Pricing</h1>
+    <div class="subtitle">Complete technical blueprint for displaying and applying discounted selling prices across Admin & Order workflows</div>
+
+    <div class="callout">
+      <strong>Core Fix Scope:</strong> Ensures products with discounts show the actual calculated discounted price (e.g. ₹1,425) alongside the strikethrough base MRP (₹1,500) and discount badge (5% OFF) across both the <strong>Products & Stocks Management page</strong> and the <strong>Place Order on Behalf of Customer page</strong>.
+    </div>
+
+    <h2>1. Root Cause Summary</h2>
+    <div class="card">
+      <ol>
+        <li><strong>Backend Projection Omission (<code>order.controller.ts</code>):</strong> The endpoint <code>getProductsForAdminOrder</code> queried products via Prisma with <code>price: true</code> but omitted <code>discount: true</code>. Therefore, the admin frontend never received the discount field.</li>
+        <li><strong>Legacy Field Fallbacks (<code>AdminProductStockManagement.tsx</code>):</strong> The view was checking <code>p.salePrice || p.price</code> and <code>p.basePrice &gt; displayPrice</code>. In the updated schema, discounts are stored as a numeric percentage in <code>p.discount</code>, so <code>p.basePrice</code> was undefined, causing discounts to be ignored.</li>
+        <li><strong>Admin Cart Unit Price Resolution (<code>AdminOrderPage.tsx</code>):</strong> When an item was added to the cart, the admin page pushed <code>p.price</code> directly into <code>item.unitPrice</code> without calculating the discounted selling price.</li>
+      </ol>
+    </div>
+
+    <h2>2. Pricing Precedence Rules</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Attribute</th>
+          <th>Non-Variant Product</th>
+          <th>Variant Product</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Base MRP</strong></td>
+          <td><code>product.price</code></td>
+          <td><code>variant.priceOverride ?? product.price</code></td>
+        </tr>
+        <tr>
+          <td><strong>Discount %</strong></td>
+          <td><code>product.discount ?? 0</code></td>
+          <td><code>variant.discountOverride ?? product.discount ?? 0</code></td>
+        </tr>
+        <tr>
+          <td><strong>Selling Price</strong></td>
+          <td colspan="2"><code>Base Price * (1 - Discount / 100)</code> <em>(with 1-paisa rounding snapping)</em></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>3. Step-by-Step Code Changes</h2>
+
+    <h3>Step 1: Backend Controller (<code>backend/src/controllers/order.controller.ts</code>)</h3>
+    <p>In <code>getProductsForAdminOrder</code>, add <code>discount: true</code> to the Prisma select:</p>
+    <pre><code>const [products, total] = await Promise.all([
+  prisma.product.findMany({
+    where,
+    select: {
+      id: true,
+      name: true,
+      code: true,
+      image: true,
+      description: true,
+      price: true,
+      <span class="added">discount: true, // &lt;-- ADD THIS</span>
+      stock: true,
+      category: { select: { id: true, name: true } },
+    },
+    orderBy: { name: "asc" },
+    skip,
+    take: limit,
+  }),
+  prisma.product.count({ where }),
+]);</code></pre>
+
+    <h3>Step 2: Shared Discount Utility (<code>frontend/src/utils/product.ts</code>)</h3>
+    <pre><code>export const calculateDiscountDetails = (price: number | string, discount: number | string) => {
+  const p = typeof price === "number" ? price : parseFloat(String(price || 0));
+  const d = typeof discount === "number" ? discount : parseFloat(String(discount || 0));
+
+  if (!p || isNaN(p) || p &lt;= 0) return { finalPrice: 0, discountAmount: 0, discountPercent: 0 };
+  if (!d || isNaN(d) || d &lt;= 0) return { finalPrice: p, discountAmount: 0, discountPercent: 0 };
+
+  const rawDiscountAmount = (p * d) / 100;
+  const rawFinalPrice = p - rawDiscountAmount;
+  const roundFinal = Math.round(rawFinalPrice);
+  const maxRoundingArtifact = Number.isInteger(p) ? Math.max(0.05, p * 0.00006) : 0.02;
+
+  let finalPrice: number;
+  let discountAmount: number;
+
+  if (Math.abs(rawFinalPrice - roundFinal) &lt;= maxRoundingArtifact) {
+    finalPrice = roundFinal;
+    discountAmount = Number.isInteger(p) ? Math.round(p - finalPrice) : Math.round((p - finalPrice) * 100) / 100;
+  } else {
+    finalPrice = Math.round(rawFinalPrice * 100) / 100;
+    discountAmount = Math.round((p - finalPrice) * 100) / 100;
+  }
+
+  return { finalPrice, discountAmount, discountPercent: d };
+};
+
+export const calculateDiscountedPrice = (price: number | string, discount: number | string): number => {
+  return calculateDiscountDetails(price, discount).finalPrice;
+};</code></pre>
+
+    <h3>Step 3: Products & Stocks Page (<code>frontend/src/dashboard/AdminProductStockManagement.tsx</code>)</h3>
+    <p>Add the unified pricing helper:</p>
+    <pre><code>const getProductPricing = (p: ProductItem) => {
+  const rawPrice = Number(p.price || 0);
+  const discountVal = Number(p.discount || 0);
+
+  if (discountVal &gt; 0) {
+    const sellingPrice = calculateDiscountedPrice(rawPrice, discountVal);
+    const minPrice = p.priceRange ? calculateDiscountedPrice(p.priceRange.min, discountVal) : sellingPrice;
+    const maxPrice = p.priceRange ? calculateDiscountedPrice(p.priceRange.max, discountVal) : sellingPrice;
+    return {
+      hasDiscount: true,
+      sellingPrice,
+      basePrice: rawPrice,
+      discountPercent: discountVal,
+      displayPrice: sellingPrice,
+      priceRange: p.priceRange ? { min: minPrice, max: maxPrice } : null,
+      basePriceRange: p.priceRange,
+    };
+  }
+
+  return {
+    hasDiscount: false,
+    sellingPrice: rawPrice,
+    basePrice: rawPrice,
+    discountPercent: 0,
+    displayPrice: rawPrice,
+    priceRange: p.priceRange,
+    basePriceRange: null,
+  };
+};</code></pre>
+
+    <p>In both Card and Table views, replace <code>p.salePrice || p.price</code> with:</p>
+    <pre><code>const pricing = getProductPricing(p);
+
+// Render Selling Price:
+&lt;span&gt;₹{pricing.sellingPrice.toLocaleString("en-IN")}&lt;/span&gt;
+
+// Render Base Price Strikethrough (if discounted):
+{pricing.hasDiscount &amp;&amp; (
+  &lt;div className="flex items-center gap-1.5 text-xs"&gt;
+    &lt;span className="line-through text-slate-400"&gt;₹{pricing.basePrice.toLocaleString("en-IN")}&lt;/span&gt;
+    &lt;span className="font-semibold text-emerald-600"&gt;({pricing.discountPercent}% OFF)&lt;/span&gt;
+  &lt;/div&gt;
+)}</code></pre>
+
+    <h3>Step 4: Place Order on Behalf of Customer (<code>frontend/src/dashboard/AdminOrderPage.tsx</code>)</h3>
+    <p>1. Update <code>Product</code> and <code>CartItem</code> interfaces with discount fields.</p>
+    <p>2. Add <code>getEffectiveProductPrice</code>:</p>
+    <pre><code>const getEffectiveProductPrice = (product: Product, variant?: ProductVariant | null) => {
+  const basePrice = Number(variant?.priceOverride ?? product.price ?? 0);
+  const discount = Number(variant?.discountOverride ?? product.discount ?? 0);
+  const hasDiscount = discount &gt; 0;
+  const sellingPrice = hasDiscount ? calculateDiscountedPrice(basePrice, discount) : basePrice;
+
+  return { basePrice, sellingPrice, discountPercent: discount, hasDiscount };
+};</code></pre>
+
+    <p>3. In <code>addToCart</code>, assign the calculated discounted price as <code>unitPrice</code>:</p>
+    <pre><code>const { sellingPrice, basePrice, discountPercent } = getEffectiveProductPrice(product, variant);
+const unitPrice = sellingPrice;
+
+setCart(prev =&gt; [
+  ...prev,
+  {
+    product,
+    variantId: variant?.id ?? null,
+    variantOptions: variant?.options ?? null,
+    unitPrice,
+    basePrice,
+    discountPercent,
+    maxStock,
+    quantity: 1,
+  },
+]);</code></pre>
+
+    <p>4. In <code>ProductVariantDropdown</code>, pass <code>productDiscount={p.discount}</code> and compute variant prices with <code>calculateDiscountedPrice</code>.</p>
+    <p>5. In the cart item rows and confirmation table, display <code>item.unitPrice</code> with the strikethrough original price if <code>item.basePrice &gt; item.unitPrice</code>.</p>
+
+    <h2>4. Testing & Verification</h2>
+    <ul class="checklist">
+      <li>Check backend API returns <code>discount</code> in the product payload.</li>
+      <li>Confirm discounted prices appear in product cards, tables, and quick drawer.</li>
+      <li>Confirm variant selection calculates variant overrides correctly.</li>
+      <li>Verify cart totals reflect discounted unit prices times quantity.</li>
+      <li>Verify final submitted orders carry the discounted prices on the server.</li>
+    </ul>
+  </div>
+</body>
+</html>

@@ -1,0 +1,76 @@
+# Dependencies and package-manager caches
+node_modules/
+.npm/
+.pnpm-store/
+.yarn/cache/
+
+# Environment and secrets (documented examples are safe to track)
+.env
+.env.*
+.envrc
+!.env.example
+!.env.*.example
+!.env.sample
+!.env.*.sample
+*.pem
+*.key
+*.p12
+*.pfx
+.aws/
+.wrangler/
+.dev.vars
+.dev.vars.*
+.agents/
+.codex/
+.local-git-history/
+
+# Store-specific fleet inventory may contain server and database details
+stores.fleet.json
+stores.fleet.*.json
+!stores.fleet.example.json
+
+# Generated application and test output
+dist/
+dist-ssr/
+build/
+coverage/
+.nyc_output/
+*.tsbuildinfo
+/backend/client/
+/backend/client-index-previous-*.html
+
+# Runtime data, database archives and logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+backups/
+*.ndjson.gz
+*.archive.gz
+*.zip
+*.tar
+*.tgz
+*.sqlite
+*.sqlite3
+*.partial
+uploads/
+cookies.txt
+chrome-profile*/
+
+# Temporary and process files
+tmp/
+temp/
+*.tmp
+*.pid
+*.pid.lock
+
+# Editor and operating-system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*.swo

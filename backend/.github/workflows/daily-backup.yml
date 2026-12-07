@@ -1,0 +1,96 @@
+name: Daily Database Backup
+
+on:
+  schedule:
+    # 20:30 UTC is 02:00 IST the following day.
+    - cron: "30 20 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-database-backups
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Back up ${{ matrix.store }}
+    runs-on: ${{ vars.BACKUP_RUNNER_LABEL || 'ubuntu-latest' }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - store: freshmart-organics
+            mongo_secret: BACKUP_MONGO_FRESHMART
+          - store: luxecraft-wholesale
+            mongo_secret: BACKUP_MONGO_LUXECRAFT
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --omit=dev
+
+      - name: Back up MongoDB and upload to private R2
+        shell: bash
+        env:
+          BACKUP_STORE: ${{ matrix.store }}
+          BACKUP_MONGO_URL: ${{ secrets[matrix.mongo_secret] }}
+          R2_ACCOUNT_ID: ${{ secrets.BACKUP_R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.BACKUP_R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET_NAME: ${{ vars.BACKUP_R2_BUCKET_NAME }}
+        run: |
+          node <<'NODE'
+          const { mkdtemp, rm } = require("node:fs/promises");
+          const { tmpdir } = require("node:os");
+          const { join } = require("node:path");
+          const { MongoClient } = require("mongodb");
+          const { runBackup } = require("./scripts/backupStore.js");
+
+          function required(name) {
+            const value = process.env[name]?.trim();
+            if (!value) throw new Error(`${name} is required.`);
+            return value;
+          }
+
+          async function main() {
+            const store = required("BACKUP_STORE");
+            const uri = required("BACKUP_MONGO_URL");
+            const database = /^mongodb(?:\+srv)?:\/\/[^/]+\/([^/?]+)(?:\?|$)/i.exec(uri)?.[1];
+            if (!database) throw new Error("The MongoDB URI must include the store database name.");
+            const storage = {
+              r2AccountId: required("R2_ACCOUNT_ID"),
+              r2AccessKeyId: required("R2_ACCESS_KEY_ID"),
+              r2SecretAccessKey: required("R2_SECRET_ACCESS_KEY"),
+              r2BucketName: required("R2_BUCKET_NAME"),
+            };
+            const client = new MongoClient(uri, { serverSelectionTimeoutMS: 8000 });
+            const out = await mkdtemp(join(process.env.RUNNER_TEMP || tmpdir(), "storra-backup-"));
+            try {
+              await client.connect();
+              const backup = await runBackup({
+                db: client.db(decodeURIComponent(database)),
+                store,
+                out,
+                uploadR2: true,
+                ...storage,
+              });
+              if (!backup.r2Uploaded) throw new Error("The archive did not reach R2.");
+              console.log(`Uploaded ${backup.archiveFilename} (${backup.totalDocs} documents).`);
+            } finally {
+              await Promise.all([client.close(), rm(out, { recursive: true, force: true })]);
+            }
+          }
+
+          main().catch((error) => {
+            console.error(`Scheduled backup failed: ${error.message}`);
+            process.exitCode = 1;
+          });
+          NODE

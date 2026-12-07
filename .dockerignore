@@ -1,0 +1,21 @@
+# Ignore dependencies
+node_modules
+*/node_modules
+
+# Ignore git and VCS
+.git
+.gitignore
+.local-git-history
+
+# Ignore build and test scratch files
+scratch
+dist-cpanel
+*.zip
+*.tar
+*.log
+.gemini
+brain
+
+# Ignore local environment overrides
+.env.local
+.env.*.local
