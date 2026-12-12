@@ -6,6 +6,7 @@ node_modules
 .git
 .gitignore
 .local-git-history
+Storra/
 
 # Ignore build and test scratch files
 scratch

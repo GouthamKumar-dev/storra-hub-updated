@@ -20,7 +20,7 @@ import { requestId } from "./middleware/requestId.middleware";
 import initSocket from "./socket/socketManager";
 import { initNotificationService } from "./services/notification.service";
 import { initMaintenanceSchedule } from "./services/maintenance.service";
-import { initBackupSchedule } from "./services/scheduledBackup.service";
+import { initBackupSchedule, stopBackupSchedule } from "./services/backupSchedule.service";
 import { startHealthMonitor, stopHealthMonitor } from "./monitoring/healthMonitor";
 import { initExtensions, mountExtensionRoutes } from "./core/extensionLoader";
 
@@ -301,6 +301,7 @@ const gracefulShutdown = async (signal: string) => {
   console.log(`${signal} received — shutting down gracefully...`);
   try {
     stopHealthMonitor();
+    stopBackupSchedule();
     server.close(() => process.exit(0));
     // Force-exit if server.close() hangs (e.g. open keep-alive sockets)
     setTimeout(() => process.exit(0), 10_000).unref();

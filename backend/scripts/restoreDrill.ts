@@ -50,13 +50,20 @@ async function main() {
 
     const collections = await sourceDb.listCollections().toArray();
     for (const { name } of collections) {
-      const [sourceCount, scratchCount] = await Promise.all([
+      const [sourceCount, scratchCount, sourceIndexes, scratchIndexes] = await Promise.all([
         sourceDb.collection(name).countDocuments(),
         scratchDb.collection(name).countDocuments(),
+        sourceDb.collection(name).indexes().catch(() => []),
+        scratchDb.collection(name).indexes().catch(() => []),
       ]);
-      const match = sourceCount === scratchCount;
+      const countMatch = sourceCount === scratchCount;
+      const indexMatch = sourceIndexes.length === scratchIndexes.length;
+      const match = countMatch && indexMatch;
       if (!match) allMatch = false;
-      console.log(`  ${match ? "✅" : "❌"} ${name}: source=${sourceCount} restored=${scratchCount}`);
+      console.log(
+        `  ${match ? "✅" : "❌"} ${name}: docs(source=${sourceCount}, restored=${scratchCount}) ` +
+          `indexes(source=${sourceIndexes.length}, restored=${scratchIndexes.length})`,
+      );
     }
   } finally {
     console.log("\nCleaning up scratch database...");

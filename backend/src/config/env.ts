@@ -18,6 +18,31 @@ dotenv.config({ path: path.resolve(__dirname, "../.env") });
 
  console.log(".env loads");
 
+const KNOWN_WEAK_BACKUP_KEYS = new Set([
+  "secret",
+  "changeme",
+  "change_me",
+  "replace_me",
+  "placeholder",
+  "default",
+  "password",
+  "123456",
+  "mysecretkey123",
+  "dev-secret",
+  "test-secret",
+  "your-secret-key",
+  "your_secret_key",
+]);
+
+export const isWeakOrPlaceholderSecret = (value: string): boolean => {
+  const trimmed = value.trim();
+  if (!trimmed) return true;
+  if (KNOWN_WEAK_BACKUP_KEYS.has(trimmed.toLowerCase())) return true;
+  if (/(changeme|change_me|replace_me|placeholder|your[_-]?secret)/i.test(trimmed)) return true;
+  if (new Set(trimmed).size < 4) return true;
+  return false;
+};
+
 const envSchema = z.object({
   NODE_ENV: z
     .enum(["development", "production", "test"])
@@ -48,13 +73,20 @@ const envSchema = z.object({
   // Storage Provider: "r2" (Cloudflare R2 - recommended) or "cloudinary"
   STORAGE_PROVIDER: z.enum(["r2", "cloudinary"]).default("cloudinary"),
 
-  // Cloudflare R2 (10GB free, unlimited zero-cost egress)
+  // Cloudflare R2 (10GB free, unlimited zero-cost egress) - Public Media
   R2_ACCOUNT_ID: z.string().default(""),
   R2_ACCESS_KEY_ID: z.string().default(""),
   R2_SECRET_ACCESS_KEY: z.string().default(""),
   R2_BUCKET_NAME: z.string().default(""),
   R2_PUBLIC_DOMAIN: z.string().default(""),
   R2_MEDIA_PREFIX: z.string().default(""),
+
+  // Cloudflare R2 - Dedicated Private Database Backups (Strictly Private Bucket)
+  BACKUP_R2_ACCOUNT_ID: z.string().default(""),
+  BACKUP_R2_ACCESS_KEY_ID: z.string().default(""),
+  BACKUP_R2_SECRET_ACCESS_KEY: z.string().default(""),
+  BACKUP_R2_BUCKET_NAME: z.string().default(""),
+  BACKUP_R2_ENDPOINT: z.string().default(""),
 
   // Cloudinary (legacy)
   CLOUDINARY_CLOUD_NAME: z.string().default(""),
@@ -118,21 +150,52 @@ const envSchema = z.object({
 
   // Backup / disaster recovery (see docs/DISASTER_RECOVERY.md)
   BACKUP_DIR: z.string().default("./backups"),
-  BACKUP_RETENTION_COUNT: z.string().default("14"),
-  BACKUP_SCHEDULE_ENABLED: z.enum(["true", "false"]).default("false"),
+  // Multi-copy remote retention policy (default: 7 remote R2 copies; 0 local copies once uploaded to R2)
+  BACKUP_MAX_COPIES: z.string().default("7"),
+  BACKUP_RETENTION_COUNT: z.string().default("7"),
+  BACKUP_KEEP_LOCAL_COPIES: z.string().default("0"),
+  BACKUP_RETENTION_DAYS: z.string().default("7"),
+  BACKUP_RETENTION_WEEKS: z.string().default("1"),
+  BACKUP_RETENTION_MONTHS: z.string().default("1"),
+  // Server-side in-process backup cron (set ENABLE_BACKUP_CRON=false when using hosting-level OS cron)
+  ENABLE_BACKUP_CRON: z.string().default("true"),
+  // Accepts any 5-field cron expression or "auto" (deterministic off-peak slot inside 00:00–05:59)
+  BACKUP_CRON_SCHEDULE: z.string().default("auto"),
   BACKUP_TIMEZONE: z.string().default("Asia/Kolkata"),
+  // Gzip compression level (1-9; default 5 balances CPU load and archive size on shared hosting)
+  BACKUP_GZIP_LEVEL: z.string().default("5"),
+  // Store-specific R2 object prefix safeguard (falls back to legacy BACKUP_STORE_ID or DB name if omitted)
+  BACKUP_STORE_PREFIX: z.string().default(""),
   BACKUP_STORE_ID: z.string().default(""),
-  BACKUP_ALLOW_SHARED_PRIVATE_BUCKET: z.enum(["true", "false"]).default("false"),
-  BACKUP_R2_ENDPOINT: z.string().default(""),
-  BACKUP_R2_ACCESS_KEY_ID: z.string().default(""),
-  BACKUP_R2_SECRET_ACCESS_KEY: z.string().default(""),
-  BACKUP_R2_BUCKET_NAME: z.string().default(""),
+  // Optional AES-256-GCM encryption key for archives (64 hex chars, 32-byte base64, or passphrase >= 16 chars)
+  BACKUP_ENCRYPTION_KEY: z.string().default(""),
+  // Distributed MongoDB backup lock lease duration in milliseconds (default 30 min)
+  BACKUP_LOCK_TTL_MS: z.string().default("1800000"),
 
   // CSRF — secret used to sign the double-submit CSRF cookie/token pair.
   CSRF_SECRET: z.string().default("dev_csrf_secret_change_me"),
+}).superRefine((data, ctx) => {
+  const backupEncKey = data.BACKUP_ENCRYPTION_KEY.trim();
+  if (backupEncKey) {
+    const isHex64 = /^[0-9a-f]{64}$/i.test(backupEncKey);
+    const isBase64_32 = Buffer.from(backupEncKey, "base64").length === 32 && backupEncKey.length >= 43;
+    if (isWeakOrPlaceholderSecret(backupEncKey) || (!isHex64 && !isBase64_32 && backupEncKey.length < 16)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["BACKUP_ENCRYPTION_KEY"],
+        message: "BACKUP_ENCRYPTION_KEY must be a 64-char hex key, 32-byte base64 key, or strong passphrase (>= 16 chars).",
+      });
+    }
+  }
 });
 
-const parsed = envSchema.safeParse(process.env);
+export type EnvConfig = z.infer<typeof envSchema>;
+
+export const validateEnv = (rawEnv: Record<string, string | undefined>) => {
+  return envSchema.safeParse(rawEnv);
+};
+
+const parsed = validateEnv(process.env);
 
 if (!parsed.success) {
   console.error("\n❌ Invalid or missing environment variables:\n");

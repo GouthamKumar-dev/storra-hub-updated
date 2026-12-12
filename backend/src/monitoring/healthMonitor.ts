@@ -5,6 +5,7 @@
 // one recovery notice, not a new alert every 5 minutes for as long as it's down.
 
 import { computeSystemHealth, type HealthStatus } from "./health";
+import { BackupRun } from "../models/mongoose";
 import { getSuperAdminRecipients } from "../utils/notificationRecipients";
 import { sendNotification } from "../services/notification.service";
 import { sendEmail } from "../services/email.service";
@@ -13,8 +14,10 @@ import { env } from "../config/env";
 import logger from "../utils/logger";
 
 const CHECK_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
+const MISSED_BACKUP_THRESHOLD_MS = 28 * 60 * 60 * 1000; // 28 hours
 
 let lastStatus: HealthStatus = "healthy";
+let lastBackupAlertState: string = "ok";
 let intervalHandle: ReturnType<typeof setInterval> | null = null;
 let startupHandle: ReturnType<typeof setTimeout> | null = null;
 let checking = false;
@@ -53,6 +56,39 @@ const checkOnce = async () => {
         await alertSuperAdmins("System recovered", "All systems are healthy again.");
       }
       lastStatus = health.status;
+    }
+
+    // Also monitor missed / failed database backups without flagging process HTTP /health unhealthy
+    if (health.database.status === "connected") {
+      const [latestRun, latestCompleted] = await Promise.all([
+        BackupRun.findOne().sort({ startedAt: -1 }).lean(),
+        BackupRun.findOne({ status: "COMPLETED" }).sort({ finishedAt: -1, startedAt: -1 }).lean(),
+      ]);
+
+      let nextBackupAlertState = "ok";
+      if (latestRun?.status === "FAILED") {
+        nextBackupAlertState = `failed:${latestRun.backupId}`;
+        if (lastBackupAlertState !== nextBackupAlertState) {
+          await alertSuperAdmins(
+            "Database Backup Failed",
+            `Latest database backup (${latestRun.triggerSource}) failed: ${latestRun.errorMessage || "Unknown error"}`,
+          );
+        }
+      } else if (latestCompleted) {
+        const lastTime = (latestCompleted.finishedAt ?? latestCompleted.startedAt).getTime();
+        const ageMs = Date.now() - lastTime;
+        if (ageMs > MISSED_BACKUP_THRESHOLD_MS) {
+          const hours = Math.round(ageMs / (60 * 60 * 1000));
+          nextBackupAlertState = "missed";
+          if (lastBackupAlertState !== "missed") {
+            await alertSuperAdmins(
+              "Missed Scheduled Database Backup",
+              `No completed database backup recorded in the last ${hours} hours (threshold: 28h). Check host cron / backup logs.`,
+            );
+          }
+        }
+      }
+      lastBackupAlertState = nextBackupAlertState;
     }
   } catch (err) {
     logger.error("healthMonitor: check failed", err);

@@ -23,6 +23,7 @@ node_modules/
 .agents/
 .codex/
 .local-git-history/
+Storra/
 
 # Store-specific fleet inventory may contain server and database details
 stores.fleet.json

@@ -408,6 +408,7 @@ const AppRoutes = () => {
         <Route path="place-order" element={<AdminOrderPage />} />
         <Route path="monitoring" element={<SuperAdminMonitoring />} />
         <Route path="database-backups" element={<SuperAdminBackup />} />
+        <Route path="backups" element={<Navigate to="/super-admin-dashboard/database-backups" replace />} />
         <Route path="features" element={<FeatureManagement />} />
         <Route path="extensions" element={<ExtensionManagement />} />
       </Route>

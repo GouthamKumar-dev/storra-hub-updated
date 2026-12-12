@@ -1,31 +1,14 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- * STORRA CENTRALIZED MULTI-STORE BACKUP RUNNER
+ * STORRA FLEET BACKUP RUNNER (CLI / v2 Engine)
  * ============================================================================
- * Designed for Storra Platform Support & Reliability Engineering.
- *
- * Runs scheduled, centralized, zero-downtime backups across all 100+ stores
- * under the Isolated Single-Tenant Architecture directly from a central runner
- * or GitHub Action.
- *
- * Benefits:
- * - 0% CPU and 0% RAM impact on client shared hosting or VPS servers
- * - Directly streams from each client's MongoDB Atlas database
- * - Canonical EJSON serialization + Gzip compression
- * - Automatic retention policy enforcement (keeps latest N backups)
- * - Optional automated multi-region Cloudflare R2 off-site sync
- * - Generates structured JSON health report + terminal summary table
+ * Runs the v2 encrypted/verified database backup across configured store .env.*
+ * files or stores.inventory.json via backupStore.js.
  *
  * Usage:
  *   node backend/scripts/backupAllStores.js [options]
  *   npm run stores:backup:all -- [options]
- *
- * Options:
- *   --stores <slugs>    Comma-separated store list to backup (default: all)
- *   --out <dir>         Output directory (default: ./backups)
- *   --upload-r2         Upload all archives to Cloudflare R2 off-site bucket
- *   --retention <count> Keep latest N backups per store (default: 14)
  * ============================================================================
  */
 
@@ -33,18 +16,15 @@ const fs = require("fs");
 const path = require("path");
 const { runBackup, parseArgs } = require("./backupStore");
 
-// Root workspace directory discovery
 const cwd = process.cwd();
 const rootDir = fs.existsSync(path.join(cwd, "backend"))
   ? cwd
   : path.resolve(cwd, "..");
 
-// Locate all store configurations
 function discoverStores(filterSlugs) {
   const stores = [];
   const seenSlugs = new Set();
 
-  // 1. Check stores.inventory.json if present
   const inventoryPath = path.join(rootDir, "stores.inventory.json");
   if (fs.existsSync(inventoryPath)) {
     try {
@@ -62,7 +42,6 @@ function discoverStores(filterSlugs) {
     }
   }
 
-  // 2. Discover all .env.* files in rootDir and backend/
   const candidateDirs = [rootDir, path.join(rootDir, "backend"), path.join(rootDir, "scratch")];
   for (const dir of candidateDirs) {
     if (!fs.existsSync(dir)) continue;
@@ -95,7 +74,6 @@ function discoverStores(filterSlugs) {
     }
   }
 
-  // 3. Fallback: If no .env.* exists, check default .env
   if (stores.length === 0) {
     const defaultEnv = path.join(rootDir, "backend", ".env");
     const rootEnv = path.join(rootDir, ".env");
@@ -115,7 +93,6 @@ function discoverStores(filterSlugs) {
     }
   }
 
-  // Apply optional filter
   if (filterSlugs && filterSlugs.length > 0) {
     const filterSet = new Set(filterSlugs.map((s) => s.trim().toLowerCase()));
     return stores.filter((s) => filterSet.has(s.slug));
@@ -127,7 +104,7 @@ function discoverStores(filterSlugs) {
 async function main() {
   const args = parseArgs();
   console.log("================================================================");
-  console.log("   🌐 STORRA CENTRALIZED MULTI-STORE BACKUP ENGINE");
+  console.log("   🌐 STORRA MULTI-STORE BACKUP RUNNER (v2)");
   console.log("================================================================");
 
   const filterList = args.stores ? String(args.stores).split(",") : null;
@@ -135,14 +112,8 @@ async function main() {
 
   if (discoveredStores.length === 0) {
     console.log("ℹ️  No store configurations detected (.env.* or stores.inventory.json).");
-    console.log("   Provision new stores using: npm run store:provision");
     return;
   }
-
-  console.log(`📍 Discovered ${discoveredStores.length} store(s) ready for central backup:`);
-  discoveredStores.forEach((s, idx) => {
-    console.log(`   ${idx + 1}. [${s.slug}] ${s.name} (${s.envFile ? path.basename(s.envFile) : 'Direct URI'})`);
-  });
 
   const backupDir = path.resolve(args.out || "backups");
   fs.mkdirSync(backupDir, { recursive: true });
@@ -159,12 +130,12 @@ async function main() {
     console.log(`────────────────────────────────────────────────────────────────`);
 
     try {
-      const res = await runBackup({
+      const res = runBackup({
         env: store.envFile,
         url: store.mongoUrl,
-        store: store.name,
+        store: store.slug,
         out: backupDir,
-        retention: args.retention || "14",
+        retention: args.retention || "7",
         uploadR2: Boolean(args["upload-r2"] || args.uploadR2),
       });
       results.push(res);
@@ -181,40 +152,30 @@ async function main() {
     }
   }
 
-  // Generate Consolidated JSON Report
   const totalDurationSec = ((Date.now() - startedAt) / 1000).toFixed(1);
   const reportTimestamp = new Date().toISOString().replace(/[:.]/g, "-");
   const reportPath = path.join(backupDir, `backup_report_${reportTimestamp}.json`);
 
-  const reportData = {
-    generatedAt: new Date().toISOString(),
-    totalStores: discoveredStores.length,
-    successful: successCount,
-    failed: failureCount,
-    totalDurationSec,
-    stores: results,
-  };
-  fs.writeFileSync(reportPath, JSON.stringify(reportData, null, 2), "utf-8");
+  fs.writeFileSync(
+    reportPath,
+    JSON.stringify(
+      {
+        generatedAt: new Date().toISOString(),
+        totalStores: discoveredStores.length,
+        successful: successCount,
+        failed: failureCount,
+        totalDurationSec,
+        stores: results,
+      },
+      null,
+      2,
+    ),
+    "utf-8",
+  );
 
-  // Summary Table Banner
   console.log("\n================================================================");
-  console.log("   📊 CENTRALIZED BACKUP EXECUTION SUMMARY");
-  console.log("================================================================");
-  console.log(`Total Stores:   ${discoveredStores.length}`);
-  console.log(`Successful:     ${successCount}`);
-  console.log(`Failed:         ${failureCount}`);
-  console.log(`Total Duration: ${totalDurationSec}s`);
-  console.log(`Report File:    ${reportPath}`);
-  console.log("────────────────────────────────────────────────────────────────");
-
-  results.forEach((r) => {
-    if (r.success) {
-      const r2Tag = r.r2Uploaded ? " | R2: Synced" : "";
-      console.log(`  ✓ [${r.storeSlug}] ${r.store} -> ${r.totalDocs} docs, ${r.archiveSizeMb} MB (${r.durationSec}s)${r2Tag}`);
-    } else {
-      console.log(`  ✗ [${r.storeSlug}] ${r.store} -> ERROR: ${r.error}`);
-    }
-  });
+  console.log(`Total: ${discoveredStores.length} | Success: ${successCount} | Failed: ${failureCount} | ${totalDurationSec}s`);
+  console.log(`Report File: ${reportPath}`);
   console.log("================================================================\n");
 
   if (failureCount > 0) {

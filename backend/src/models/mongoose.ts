@@ -1130,6 +1130,100 @@ export const CancellationFeedback = mongoose.model<ICancellationFeedback>(
   CancellationFeedbackSchema
 );
 
+// ── Distributed Database Backup Lock & Run History ────────────────────────────
+export interface IBackupLock extends Document {
+  key: string;
+  ownerId: string;
+  executionWindowId: string;
+  triggerSource: string;
+  lockedUntil: Date;
+  heartbeatAt: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const BackupLockSchema = new Schema<IBackupLock>(
+  {
+    key: { type: String, required: true, unique: true },
+    ownerId: { type: String, required: true },
+    executionWindowId: { type: String, required: true },
+    triggerSource: { type: String, required: true },
+    lockedUntil: { type: Date, required: true },
+    heartbeatAt: { type: Date, required: true },
+  },
+  { timestamps: true }
+);
+
+export const BackupLock = mongoose.model<IBackupLock>('BackupLock', BackupLockSchema);
+
+export type BackupRunTrigger = 'server_cron' | 'host_cron' | 'manual_ui' | 'cli';
+export type BackupRunStatus = 'RUNNING' | 'COMPLETED' | 'FAILED';
+
+export interface IBackupRun extends Document {
+  backupId: string;
+  triggerSource: BackupRunTrigger;
+  triggeredBy?: string;
+  status: BackupRunStatus;
+  executionWindowId: string;
+  storePrefix?: string;
+  sourceDb?: string;
+  filename?: string;
+  sizeBytes?: number;
+  sha256?: string;
+  plaintextSha256?: string;
+  encrypted: boolean;
+  r2Uploaded: boolean;
+  r2Key?: string;
+  totalDocuments?: number;
+  collectionsCount?: number;
+  durationMs?: number;
+  errorMessage?: string;
+  startedAt: Date;
+  finishedAt?: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const BackupRunSchema = new Schema<IBackupRun>(
+  {
+    backupId: { type: String, required: true, unique: true },
+    triggerSource: {
+      type: String,
+      enum: ['server_cron', 'host_cron', 'manual_ui', 'cli'],
+      required: true,
+    },
+    triggeredBy: { type: String },
+    status: {
+      type: String,
+      enum: ['RUNNING', 'COMPLETED', 'FAILED'],
+      required: true,
+      index: true,
+    },
+    executionWindowId: { type: String, required: true, index: true },
+    storePrefix: { type: String },
+    sourceDb: { type: String },
+    filename: { type: String },
+    sizeBytes: { type: Number },
+    sha256: { type: String },
+    plaintextSha256: { type: String },
+    encrypted: { type: Boolean, default: false },
+    r2Uploaded: { type: Boolean, default: false },
+    r2Key: { type: String },
+    totalDocuments: { type: Number },
+    collectionsCount: { type: Number },
+    durationMs: { type: Number },
+    errorMessage: { type: String },
+    startedAt: { type: Date, required: true, default: Date.now },
+    finishedAt: { type: Date },
+  },
+  { timestamps: true }
+);
+
+BackupRunSchema.index({ status: 1, startedAt: -1 });
+BackupRunSchema.index({ startedAt: -1 });
+
+export const BackupRun = mongoose.model<IBackupRun>('BackupRun', BackupRunSchema);
+
 // ── Aliases ───────────────────────────────────────────────────────────────────
 export const Attribute = CategoryAttribute;
 export const AttributeValue = CategoryAttributeValue;

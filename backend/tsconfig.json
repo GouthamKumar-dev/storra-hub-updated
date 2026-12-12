@@ -17,6 +17,5 @@
     "typeRoots": ["./node_modules/@types"]
   },
   "include": ["src/**/*"],
-  "exclude": ["node_modules", "dist", "prisma", "src/**/*.js", "src/**/*.cjs"],
-  "files": ["src/services/storeBackup.cjs"]
+  "exclude": ["node_modules", "dist", "prisma", "src/**/*.js", "src/**/*.cjs"]
 }
